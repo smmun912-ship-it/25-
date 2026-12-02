@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EPD 결과 요약 카드 플레이그라운드</title>
+<style>
+  :root { --ui-bg:#14161a; --ui-panel:#1c1f25; --ui-line:#2c3038; --ui-text:#e6e8eb; --ui-dim:#9aa1ab; --ui-acc:#5fb98a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--ui-bg); color:var(--ui-text);
+    font-family:-apple-system, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; font-size:14px; }
+  .app { display:grid; grid-template-columns:330px 1fr; min-height:100vh; }
+  aside { background:var(--ui-panel); border-right:1px solid var(--ui-line); padding:16px; overflow-y:auto; max-height:100vh; }
+  main { display:flex; flex-direction:column; min-width:0; }
+  h1 { font-size:15px; margin:0 0 4px; }
+  .sub { color:var(--ui-dim); font-size:12px; margin-bottom:14px; }
+  .group { border-top:1px solid var(--ui-line); padding:12px 0 4px; }
+  .group > .gt { font-size:12px; color:var(--ui-acc); font-weight:700; margin-bottom:8px; letter-spacing:.02em; }
+  .row { margin-bottom:10px; }
+  .row label { display:flex; justify-content:space-between; font-size:13px; margin-bottom:4px; }
+  .row label .v { font-family:ui-monospace, Menlo, Consolas, monospace; color:var(--ui-dim); }
+  input[type=range] { width:100%; accent-color:var(--ui-acc); }
+  select { width:100%; background:#262a31; color:var(--ui-text); border:1px solid var(--ui-line); border-radius:6px; padding:6px; font-size:13px; }
+  .tog { display:flex; align-items:center; justify-content:space-between; font-size:13px; margin-bottom:8px; cursor:pointer; }
+  .tog input { accent-color:var(--ui-acc); width:16px; height:16px; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .chip { border:1px solid var(--ui-line); background:#262a31; color:var(--ui-text); border-radius:6px; padding:6px 9px; font-size:12px; cursor:pointer; }
+  .chip.on { border-color:var(--ui-acc); color:#fff; background:#24392e; }
+  .sw { width:26px; height:26px; border-radius:50%; border:2px solid transparent; cursor:pointer; }
+  .sw.on { border-color:#fff; }
+  .stage { flex:1; display:flex; align-items:flex-start; justify-content:center; padding:32px 20px; transition:background .2s; overflow:auto; }
+  .stage.light { background:#eef0f2; } .stage.dark { background:#2a2d33; } .stage.white { background:#ffffff; }
+  .stagebar { display:flex; gap:6px; align-items:center; padding:8px 16px; border-bottom:1px solid var(--ui-line); font-size:12px; color:var(--ui-dim); }
+  .promptbox { border-top:1px solid var(--ui-line); background:var(--ui-panel); padding:12px 16px; }
+  .promptbox .hd { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; }
+  .promptbox .hd span { font-size:12px; color:var(--ui-acc); font-weight:700; }
+  #prompt { white-space:pre-wrap; font-size:13px; line-height:1.6; min-height:60px; color:var(--ui-text); }
+  #copy { background:var(--ui-acc); color:#0d1a13; border:0; border-radius:6px; padding:6px 14px; font-weight:700; cursor:pointer; font-size:12px; }
+  .note { font-size:11px; color:var(--ui-dim); margin-top:10px; line-height:1.5; }
+
+  /* ===== 카드 ===== */
+  .card { background:var(--c-bg); color:var(--c-text); transition:all .15s; font-family:var(--c-font); }
+  .card .top { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
+  .card .label { font-size:calc(var(--c-body) * .85); color:var(--c-dim); margin-bottom:2px; }
+  .card .pname { font-weight:700; font-size:calc(var(--c-body) * 1.25); line-height:1.3; }
+  .card .meta { font-size:calc(var(--c-body) * .85); color:var(--c-dim); margin-top:4px; line-height:1.5; }
+  .badge { flex:none; border:2px solid var(--c-acc); color:var(--c-acc); border-radius:50%; width:58px; height:58px;
+    display:flex; align-items:center; justify-content:center; text-align:center; font-size:10px; font-weight:800; line-height:1.15; }
+  .hero { margin:var(--c-gap) 0; }
+  .hero .num { font-size:var(--c-hero); font-weight:var(--c-weight); color:var(--c-acc); line-height:1.05;
+    font-variant-numeric:tabular-nums; letter-spacing:-.02em; }
+  .hero .unit { font-size:calc(var(--c-body) * 1); color:var(--c-dim); margin-left:6px; font-weight:500; white-space:nowrap; display:inline-block; }
+  .sec-t { font-size:calc(var(--c-body) * .9); font-weight:700; margin:0 0 8px; }
+  .stackbar { display:flex; height:16px; border-radius:4px; overflow:hidden; }
+  .legend { display:flex; flex-wrap:wrap; gap:6px 12px; margin-top:8px; font-size:calc(var(--c-body) * .82); color:var(--c-dim); }
+  .legend i { display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:4px; vertical-align:middle; }
+  .bars .b { display:grid; grid-template-columns:76px 1fr 40px; align-items:center; gap:8px; font-size:calc(var(--c-body) * .85); margin-bottom:5px; }
+  .bars .track { background:var(--c-track); height:10px; border-radius:3px; overflow:hidden; }
+  .bars .fill { height:100%; }
+  .bars .pct { text-align:right; font-variant-numeric:tabular-nums; color:var(--c-dim); }
+  .donutwrap { display:flex; align-items:center; gap:16px; }
+  table.imp { width:100%; border-collapse:collapse; font-size:calc(var(--c-body) * .85); }
+  table.imp th { text-align:left; font-weight:600; color:var(--c-dim); padding:5px 4px; border-bottom:var(--c-thead); }
+  table.imp td { padding:5px 4px; border-bottom:1px solid var(--c-line); }
+  table.imp td.n { text-align:right; font-variant-numeric:tabular-nums; }
+  table.imp td.u { color:var(--c-dim); font-size:.92em; }
+  .foot { display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; font-size:calc(var(--c-body) * .8); color:var(--c-dim);
+    margin-top:var(--c-gap); padding-top:10px; border-top:1px solid var(--c-line); }
+  .sample { font-size:10px; color:var(--c-dim); text-align:right; margin-top:6px; opacity:.8; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:var(--c-gap); align-items:start; }
+  .card section + section { margin-top:var(--c-gap); }
+
+  @media (max-width:820px) { .app { grid-template-columns:1fr; } aside { max-height:none; border-right:0; border-bottom:1px solid var(--ui-line); } }
+</style>
+</head>
+<body>
+<div class="app">
+<aside>
+  <h1>EPD 결과 요약 카드 플레이그라운드</h1>
+  <div class="sub">값을 조절하면 오른쪽 카드와 아래 프롬프트가 바로 바뀝니다.</div>
+
+  <div class="group">
+    <div class="gt">프리셋</div>
+    <div class="chips" id="presets"></div>
+  </div>
+
+  <div class="group">
+    <div class="gt">레이아웃</div>
+    <div class="chips" id="layoutChips"></div>
+    <div class="row" style="margin-top:10px"><label>카드 너비 <span class="v" id="v_width"></span></label><input type="range" id="width" min="300" max="760" step="10"></div>
+    <div class="row"><label>안쪽 여백 <span class="v" id="v_pad"></span></label><input type="range" id="pad" min="12" max="48" step="2"></div>
+    <div class="row"><label>구역 간격 <span class="v" id="v_gap"></span></label><input type="range" id="gap" min="8" max="36" step="2"></div>
+  </div>
+
+  <div class="group">
+    <div class="gt">색</div>
+    <div class="row"><label>강조색</label><div class="chips" id="swatches"></div></div>
+    <div class="row"><label>카드 배경</label><select id="bg">
+      <option value="white">흰색</option><option value="tint">강조색 옅게</option><option value="dark">어두운 배경</option></select></div>
+    <div class="row"><label>기여도 색 구성</label><select id="palette">
+      <option value="mono">강조색 농도 단계</option><option value="multi">단계별 다른 색</option><option value="gray">회색조(흑백 인쇄)</option></select></div>
+  </div>
+
+  <div class="group">
+    <div class="gt">글자</div>
+    <div class="row"><label>대표값(탄소발자국) 크기 <span class="v" id="v_hero"></span></label><input type="range" id="hero" min="24" max="72" step="2"></div>
+    <div class="row"><label>본문 크기 <span class="v" id="v_body"></span></label><input type="range" id="body" min="11" max="18" step="1"></div>
+    <div class="row"><label>대표값 굵기</label><select id="weight">
+      <option value="500">보통</option><option value="700">굵게</option><option value="900">아주 굵게</option></select></div>
+    <div class="row"><label>글꼴</label><select id="font">
+      <option value="sans">고딕(시스템)</option><option value="serif">명조</option></select></div>
+  </div>
+
+  <div class="group">
+    <div class="gt">테두리·그림자</div>
+    <div class="row"><label>모서리 둥글기 <span class="v" id="v_radius"></span></label><input type="range" id="radius" min="0" max="28" step="1"></div>
+    <div class="row"><label>그림자 <span class="v" id="v_shadow"></span></label><input type="range" id="shadow" min="0" max="3" step="1"></div>
+    <label class="tog">테두리선 <input type="checkbox" id="border"></label>
+    <label class="tog">상단 강조 띠 <input type="checkbox" id="topbar"></label>
+  </div>
+
+  <div class="group">
+    <div class="gt">표시 항목</div>
+    <label class="tog">환경성적표지 배지 <input type="checkbox" id="showBadge"></label>
+    <label class="tog">기능단위·인증번호 <input type="checkbox" id="showMeta"></label>
+    <label class="tog">전과정 단계별 기여도 <input type="checkbox" id="showStages"></label>
+    <div class="row"><label>기여도 표현 방식</label><select id="stageStyle">
+      <option value="stack">누적 막대 1줄</option><option value="bars">단계별 가로 막대</option><option value="donut">도넛 차트</option></select></div>
+    <label class="tog">기타 환경영향 범주 표 <input type="checkbox" id="showTable"></label>
+    <label class="tog">표 머리행 아래 이중선 <input type="checkbox" id="dblHead"></label>
+    <label class="tog">인증 유효기간 <input type="checkbox" id="showFoot"></label>
+    <div class="row"><label>단위 표기</label><select id="unitStyle">
+      <option value="sub">kg CO₂-eq (아래첨자)</option><option value="plain">kgCO2eq (일반 문자)</option></select></div>
+  </div>
+
+  <div class="note">※ 카드 속 제품명·수치·인증번호는 모두 디자인 확인용 <b>예시</b>이며 실제 인증 데이터가 아님. 영향범주 단위 표기는 화면 예시로 넣은 것이니 실제 적용 시 현행 작성지침으로 확인 필요.</div>
+</aside>
+
+<main>
+  <div class="stagebar">미리보기 배경
+    <div class="chips" id="stageChips"></div>
+  </div>
+  <div class="stage light" id="stage"><div class="card" id="card"></div></div>
+  <div class="promptbox">
+    <div class="hd"><span>프롬프트 (자동 생성)</span><button id="copy">복사</button></div>
+    <div id="prompt"></div>
+  </div>
+</main>
+</div>
+
+<script>
+const DEFAULTS = {
+  layout:'vertical', width:420, pad:24, gap:18,
+  hue:'green', bg:'white', palette:'mono',
+  hero:44, body:14, weight:'700', font:'sans',
+  radius:12, shadow:1, border:false, topbar:true,
+  showBadge:true, showMeta:true, showStages:true, stageStyle:'stack',
+  showTable:true, dblHead:false, showFoot:true, unitStyle:'sub',
+  stageBg:'light'
+};
+const PRESETS = {
+  '기본': {},
+  '인증서형': { layout:'vertical', width:460, pad:32, gap:20, hue:'navy', bg:'white', palette:'mono', hero:48, body:14, weight:'700', font:'serif',
+    radius:2, shadow:0, border:true, topbar:true, stageStyle:'bars', dblHead:true },
+  '대시보드 컴팩트': { layout:'compact', width:340, pad:16, gap:10, hue:'teal', bg:'white', palette:'multi', hero:32, body:12, weight:'700',
+    radius:10, shadow:1, border:false, topbar:false, showBadge:false, showTable:false, stageStyle:'stack' },
+  '홍보·전시용': { layout:'horizontal', width:720, pad:36, gap:24, hue:'green', bg:'tint', palette:'multi', hero:64, body:15, weight:'900',
+    radius:24, shadow:3, border:false, topbar:false, stageStyle:'donut', showTable:false },
+  '보고서 붙임(흑백 인쇄)': { layout:'horizontal', width:700, pad:20, gap:16, hue:'gray', bg:'white', palette:'gray', hero:36, body:13, weight:'700',
+    radius:0, shadow:0, border:true, topbar:false, stageStyle:'bars', showTable:true, dblHead:true, unitStyle:'sub', stageBg:'white' }
+};
+const HUES = {
+  green:{name:'녹색', c:'#2e8b57'}, teal:{name:'청록', c:'#13838f'}, navy:{name:'남색', c:'#23407a'},
+  olive:{name:'올리브', c:'#6b7d2a'}, gray:{name:'진회색', c:'#3d434b'}
+};
+const LAYOUTS = { vertical:'세로형', horizontal:'가로형(2단)', compact:'컴팩트' };
+const STAGE_BG = { light:'밝은 회색', white:'흰색', dark:'어두운' };
+
+// 예시 데이터
+const DATA = {
+  product:'예시 콘크리트 블록 (KB-200)', company:'(주)예시산업',
+  fu:'제품 1 m²', no:'제00-000호(예시)', valid:'2026.01.01 ~ 2028.12.31(예시)',
+  total:12.4,
+  stages:[ ['제조 전',62], ['제조',26], ['유통',5], ['사용',2], ['폐기',5] ],
+  imp:[ ['자원발자국','3.1E-05','kg Sb-eq','kgSbeq'], ['오존층영향','4.2E-07','kg CFC-11-eq','kgCFC11eq'],
+        ['산성비','2.8E-02','kg SO₂-eq','kgSO2eq'], ['부영양화','5.6E-03','kg PO₄³⁻-eq','kgPO4eq'],
+        ['광화학스모그','3.3E-03','kg C₂H₄-eq','kgC2H4eq'], ['물발자국','0.21','m³','m3'] ]
+};
+
+let state = { ...DEFAULTS };
+const $ = id => document.getElementById(id);
+
+function hexToHsl(hex){ let r=parseInt(hex.substr(1,2),16)/255,g=parseInt(hex.substr(3,2),16)/255,b=parseInt(hex.substr(5,2),16)/255;
+  const mx=Math.max(r,g,b),mn=Math.min(r,g,b); let h,s,l=(mx+mn)/2;
+  if(mx===mn){h=s=0}else{const d=mx-mn; s=l>.5?d/(2-mx-mn):d/(mx+mn);
+    h = mx===r?(g-b)/d+(g<b?6:0): mx===g?(b-r)/d+2:(r-g)/d+4; h/=6;}
+  return [Math.round(h*360),Math.round(s*100),Math.round(l*100)]; }
+
+function stageColors(){
+  const acc = HUES[state.hue].c; const [h,s] = hexToHsl(acc);
+  if(state.palette==='gray') return ['#2b2b2b','#5c5c5c','#8a8a8a','#b3b3b3','#d4d4d4'];
+  if(state.palette==='multi') return ['#2e8b57','#13838f','#d08b2c','#8a6bb8','#b65454'];
+  return [0,1,2,3,4].map(i => `hsl(${h} ${Math.max(s-5,20)}% ${28+i*13}%)`);
+}
+
+function renderPreview(){
+  const st=$('stage'); st.className='stage '+state.stageBg;
+  const card=$('card'); const acc=HUES[state.hue].c; const [h,s]=hexToHsl(acc);
+  const dark = state.bg==='dark';
+  const vars = {
+    '--c-bg': dark ? '#1f2328' : state.bg==='tint' ? `hsl(${h} ${Math.min(s,40)}% 96%)` : '#ffffff',
+    '--c-text': dark ? '#eef0f2' : '#1d2125',
+    '--c-dim': dark ? '#a8b0ba' : '#5f6670',
+    '--c-line': dark ? '#3a3f46' : '#e3e6ea',
+    '--c-track': dark ? '#30353c' : '#eef0f2',
+    '--c-acc': dark ? `hsl(${h} ${s}% 62%)` : acc,
+    '--c-hero': state.hero+'px', '--c-body': state.body+'px', '--c-weight': state.weight,
+    '--c-gap': state.gap+'px',
+    '--c-font': state.font==='serif' ? '"Batang","AppleMyungjo","Noto Serif KR",serif' : 'inherit',
+    '--c-thead': state.dblHead ? '3px double '+(dark?'#6a717b':'#6a717b') : '1px solid '+(dark?'#4a5058':'#c9ced4')
+  };
+  for(const k in vars) card.style.setProperty(k, vars[k]);
+  card.style.width = state.width+'px'; card.style.maxWidth='100%';
+  card.style.padding = state.pad+'px';
+  card.style.borderRadius = state.radius+'px';
+  const shadows = ['none','0 2px 8px rgba(0,0,0,.08)','0 6px 18px rgba(0,0,0,.12)','0 14px 36px rgba(0,0,0,.18)'];
+  card.style.boxShadow = shadows[state.shadow];
+  card.style.border = state.border ? `1px solid ${dark?'#3a3f46':'#c9ced4'}` : '1px solid transparent';
+  card.style.borderTop = state.topbar ? `6px solid ${vars['--c-acc']}` : card.style.border;
+
+  const unit = state.unitStyle==='sub' ? 'kg CO₂-eq' : 'kgCO2eq';
+  const cols = stageColors();
+  const compact = state.layout==='compact';
+
+  const header = `<div class="top"><div>
+      <div class="label">환경성적표지 · 탄소발자국 결과 요약</div>
+      <div class="pname">${DATA.product}</div>
+      ${state.showMeta ? `<div class="meta">${DATA.company} · 기능단위 ${DATA.fu}<br>인증번호 ${DATA.no}</div>` : ''}
+    </div>${state.showBadge ? `<div class="badge">환경<br>성적<br>표지</div>`:''}</div>`;
+
+  const hero = `<div class="hero"><span class="num">${DATA.total.toFixed(1)}</span><span class="unit">${unit} / ${DATA.fu}</span></div>`;
+
+  let stages = '';
+  if(state.showStages){
+    let viz='';
+    if(state.stageStyle==='stack' || compact){
+      viz = `<div class="stackbar">${DATA.stages.map((d,i)=>`<div style="width:${d[1]}%;background:${cols[i]}" title="${d[0]} ${d[1]}%"></div>`).join('')}</div>
+        <div class="legend">${DATA.stages.map((d,i)=>`<span><i style="background:${cols[i]}"></i>${d[0]} ${d[1]}%</span>`).join('')}</div>`;
+    } else if(state.stageStyle==='bars'){
+      viz = `<div class="bars">${DATA.stages.map((d,i)=>`<div class="b"><span>${d[0]}</span><div class="track"><div class="fill" style="width:${d[1]}%;background:${cols[i]}"></div></div><span class="pct">${d[1]}%</span></div>`).join('')}</div>`;
+    } else {
+      let acc0=0; const R=42, C=2*Math.PI*R;
+      const segs = DATA.stages.map((d,i)=>{ const len=C*d[1]/100; const s=`<circle r="${R}" cx="55" cy="55" fill="none" stroke="${cols[i]}" stroke-width="18" stroke-dasharray="${len} ${C-len}" stroke-dashoffset="${-acc0}" transform="rotate(-90 55 55)"/>`; acc0+=len; return s; }).join('');
+      viz = `<div class="donutwrap"><svg width="110" height="110" viewBox="0 0 110 110">${segs}</svg>
+        <div class="legend" style="flex-direction:column;margin:0">${DATA.stages.map((d,i)=>`<span><i style="background:${cols[i]}"></i>${d[0]} ${d[1]}%</span>`).join('')}</div></div>`;
+    }
+    stages = `<section><div class="sec-t">전과정 단계별 기여도</div>${viz}</section>`;
+  }
+
+  const table = (state.showTable && !compact) ? `<section><div class="sec-t">기타 환경영향 범주</div>
+    <table class="imp"><thead><tr><th>영향범주</th><th style="text-align:right">결과값</th><th>단위</th></tr></thead><tbody>
+    ${DATA.imp.map(r=>`<tr><td>${r[0]}</td><td class="n">${r[1]}</td><td class="u">${state.unitStyle==='sub'?r[2]:r[3]}</td></tr>`).join('')}
+    </tbody></table></section>` : '';
+
+  const foot = state.showFoot ? `<div class="foot"><span>인증 유효기간 ${DATA.valid}</span><span>한국환경산업기술원</span></div>` : '';
+  const sample = `<div class="sample">※ 예시 데이터</div>`;
+
+  if(state.layout==='horizontal'){
+    const heroTop = hero.replace('class="hero"','class="hero" style="margin:0 0 ' + (table ? 'var(--c-gap)' : '0') + '"');
+    const left = table ? heroTop + stages : heroTop;
+    const right = table ? table : stages;
+    card.innerHTML = header + `<div class="grid2" style="margin-top:var(--c-gap);align-items:center"><div>${left}</div><div>${right}</div></div>` + foot + sample;
+  } else {
+    card.innerHTML = header + hero + stages + table + foot + sample;
+  }
+}
+
+function updatePrompt(){
+  const p=[]; const d=DEFAULTS; const s=state;
+  if(s.layout!==d.layout) p.push(s.layout==='horizontal' ? (s.showTable ? '레이아웃을 가로형 2단으로 바꿔서 왼쪽에 대표값·단계별 기여도, 오른쪽에 영향범주 표를 배치' : '레이아웃을 가로형 2단으로 바꿔서 왼쪽에 대표값, 오른쪽에 단계별 기여도를 배치') : '레이아웃을 컴팩트형으로 줄여서 영향범주 표는 빼고 기여도는 누적 막대 1줄로만 표시');
+  if(s.width!==d.width) p.push(`카드 너비 ${s.width}px`);
+  if(s.pad!==d.pad) p.push(`안쪽 여백 ${s.pad}px` + (s.pad>=32?'(넉넉하게)':s.pad<=16?'(촘촘하게)':''));
+  if(s.gap!==d.gap) p.push(`구역 사이 간격 ${s.gap}px`);
+  if(s.hue!==d.hue) p.push(`강조색을 ${HUES[s.hue].name}(${HUES[s.hue].c})으로`);
+  if(s.bg!==d.bg) p.push(s.bg==='dark'?'카드 배경을 어두운 색(#1f2328)으로 하고 글자는 밝게':'카드 배경을 강조색이 아주 옅게 깔린 색으로');
+  if(s.palette!==d.palette) p.push(s.palette==='multi'?'단계별 기여도는 단계마다 구분되는 다른 색으로':'단계별 기여도는 흑백 인쇄에서도 구분되도록 회색 농도 단계로');
+  if(s.hero!==d.hero) p.push(`대표값(탄소발자국 수치) 글자 크기 ${s.hero}px` + (s.hero>=56?'로 크게 강조':''));
+  if(s.body!==d.body) p.push(`본문 글자 크기 ${s.body}px`);
+  if(s.weight!==d.weight) p.push(`대표값 굵기 ${s.weight==='900'?'아주 굵게(900)':'보통(500)'}`);
+  if(s.font!==d.font) p.push('글꼴을 명조 계열로');
+  if(s.radius!==d.radius) p.push(s.radius===0?'모서리는 각지게(0px)':`모서리 둥글기 ${s.radius}px`);
+  if(s.shadow!==d.shadow) p.push(['그림자 없음','옅은 그림자','중간 그림자','진한 그림자로 띄운 느낌'][s.shadow]);
+  if(s.border!==d.border) p.push(s.border?'얇은 회색 테두리선 추가':'테두리선 제거');
+  if(s.topbar!==d.topbar) p.push(s.topbar?'카드 상단에 강조색 띠(6px) 추가':'상단 강조색 띠 제거');
+  const hide=[], show=[];
+  [['showBadge','환경성적표지 배지'],['showMeta','기능단위·인증번호'],['showStages','단계별 기여도'],['showTable','기타 영향범주 표'],['showFoot','인증 유효기간']]
+    .forEach(([k,n])=>{ if(s[k]!==d[k]) (s[k]?show:hide).push(n); });
+  if(hide.length) p.push(`${hide.join('·')}은(는) 숨김`);
+  if(show.length) p.push(`${show.join('·')} 표시`);
+  if(s.showStages && s.stageStyle!==d.stageStyle && s.layout!=='compact') p.push(s.stageStyle==='bars'?'단계별 기여도는 단계마다 가로 막대로(비율 % 함께 표시)':'단계별 기여도는 도넛 차트와 범례로');
+  if(s.showTable && s.dblHead!==d.dblHead) p.push('영향범주 표의 머리행 아래는 이중선으로');
+  if(s.unitStyle!==d.unitStyle) p.push('단위는 아래첨자 없이 kgCO2eq처럼 일반 문자로');
+
+  const base = 'EPD(환경성적표지) 결과 요약 카드를 수정해 줘. 카드 구성은 제품명·기업명·기능단위·인증번호, 탄소발자국 대표값, 전과정 단계별(제조 전·제조·유통·사용·폐기) 기여도, 기타 환경영향 범주 표, 인증 유효기간임.';
+  $('prompt').textContent = p.length
+    ? `${base}\n\n변경 사항:\n${p.map(x=>'- '+x).join('\n')}`
+    : `${base}\n\n(아직 기본값에서 바뀐 항목이 없음. 왼쪽에서 값을 조절하면 변경 사항이 여기에 정리됨.)`;
+}
+
+function updateAll(){ syncControls(); renderPreview(); updatePrompt(); }
+
+function syncControls(){
+  ['width','pad','gap','hero','body','radius','shadow'].forEach(k=>{ $(k).value=state[k];
+    $('v_'+k).textContent = k==='shadow' ? ['없음','옅게','중간','진하게'][state[k]] : state[k]+'px'; });
+  ['bg','palette','weight','font','stageStyle','unitStyle'].forEach(k=> $(k).value=state[k]);
+  ['border','topbar','showBadge','showMeta','showStages','showTable','dblHead','showFoot'].forEach(k=> $(k).checked=state[k]);
+  document.querySelectorAll('#layoutChips .chip').forEach(c=>c.classList.toggle('on', c.dataset.v===state.layout));
+  document.querySelectorAll('#swatches .sw').forEach(c=>c.classList.toggle('on', c.dataset.v===state.hue));
+  document.querySelectorAll('#stageChips .chip').forEach(c=>c.classList.toggle('on', c.dataset.v===state.stageBg));
+  $('stageStyle').disabled = !state.showStages || state.layout==='compact';
+  $('dblHead').disabled = !state.showTable;
+}
+
+// 컨트롤 생성·연결
+Object.keys(PRESETS).forEach(name=>{ const b=document.createElement('button'); b.className='chip'; b.textContent=name;
+  b.onclick=()=>{ state={...DEFAULTS, ...PRESETS[name]}; updateAll(); }; $('presets').appendChild(b); });
+Object.entries(LAYOUTS).forEach(([v,n])=>{ const b=document.createElement('button'); b.className='chip'; b.dataset.v=v; b.textContent=n;
+  b.onclick=()=>{ state.layout=v; updateAll(); }; $('layoutChips').appendChild(b); });
+Object.entries(HUES).forEach(([v,o])=>{ const b=document.createElement('button'); b.className='sw'; b.dataset.v=v; b.title=o.name; b.style.background=o.c;
+  b.onclick=()=>{ state.hue=v; updateAll(); }; $('swatches').appendChild(b); });
+Object.entries(STAGE_BG).forEach(([v,n])=>{ const b=document.createElement('button'); b.className='chip'; b.dataset.v=v; b.textContent=n;
+  b.onclick=()=>{ state.stageBg=v; updateAll(); }; $('stageChips').appendChild(b); });
+['width','pad','gap','hero','body','radius','shadow'].forEach(k=> $(k).addEventListener('input', e=>{ state[k]=+e.target.value; updateAll(); }));
+['bg','palette','weight','font','stageStyle','unitStyle'].forEach(k=> $(k).addEventListener('change', e=>{ state[k]=e.target.value; updateAll(); }));
+['border','topbar','showBadge','showMeta','showStages','showTable','dblHead','showFoot'].forEach(k=> $(k).addEventListener('change', e=>{ state[k]=e.target.checked; updateAll(); }));
+
+$('copy').onclick = async ()=>{
+  const t=$('prompt').textContent;
+  try { await navigator.clipboard.writeText(t); }
+  catch(e){ const ta=document.createElement('textarea'); ta.value=t; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
+  $('copy').textContent='복사됨!'; setTimeout(()=>$('copy').textContent='복사',1400);
+};
+
+updateAll();
+</script>
+</body>
+</html>
